@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pollinations Video Studio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap');
+        body { background-color: #0f172a; font-family: 'Inter', sans-serif; height: 100vh; display: flex; flex-direction: column; color: #e2e8f0; }
+        
+        /* Scrollbar oscura */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+        }
+
+        .auth-btn {
+            font-size: 0.75rem; font-weight: bold; padding: 6px 16px; border-radius: 999px;
+            border: 1px solid transparent; transition: all 0.3s; cursor: pointer; letter-spacing: 0.5px;
+        }
+        .auth-off { background: rgba(234, 179, 8, 0.1); color: #facc15; border-color: rgba(234, 179, 8, 0.2); }
+        .auth-off:hover { background: rgba(234, 179, 8, 0.2); }
+        .auth-on { background: rgba(74, 222, 128, 0.1); color: #4ade80; border-color: rgba(74, 222, 128, 0.2); }
+
+        .canvas-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-image: radial-gradient(#334155 1px, transparent 1px);
+            background-size: 20px 20px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .generated-media {
+            max-width: 95%;
+            max-height: 80vh;
+            border-radius: 8px;
+            box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.5);
+            transition: transform 0.3s ease;
+            background: #000;
+        }
+
+        .loader {
+            width: 48px; height: 48px;
+            border: 5px solid #FFF;
+            border-bottom-color: #6366f1;
+            border-radius: 50%;
+            display: inline-block;
+            box-sizing: border-box;
+            animation: rotation 1s linear infinite;
+        }
+        @keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Controles */
+        .control-input {
+            background: #0f172a; border: 1px solid #334155; color: white;
+            padding: 10px; border-radius: 6px; width: 100%; outline: none;
+            transition: border-color 0.2s;
+        }
+        .control-input:focus { border-color: #6366f1; }
+        
+        .ratio-btn {
+            background: #1e293b; border: 1px solid #334155; color: #94a3b8;
+            padding: 8px; border-radius: 6px; cursor: pointer; flex: 1; text-align: center; font-size: 0.8rem;
+        }
+        .ratio-btn.active { background: #312e81; color: #a5b4fc; border-color: #6366f1; }
+
+        /* Select personalizado para modelos */
+        select.control-input option {
+            background-color: #0f172a;
+            color: white;
+            padding: 10px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <header class="h-16 border-b border-slate-700 flex items-center justify-between px-6 z-20 bg-[#0f172a] shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 bg-rose-600 rounded-lg flex items-center justify-center text-white shadow-lg shadow-rose-500/30">
+                <i class="fa-solid fa-video"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-slate-100 text-sm tracking-tight uppercase">Video <span class="text-rose-400">Studio</span></h1>
+                <p class="text-[10px] text-slate-500 font-medium">Powered by Pollinations.ai</p>
+            </div>
+        </div>
+        <button id="auth-btn" onclick="auth.login()" class="auth-btn auth-off">
+            <i class="fa-solid fa-plug mr-1"></i> CONECTAR POLLEN
+        </button>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        
+        <aside class="w-80 bg-[#1e293b] border-r border-slate-700 flex flex-col p-5 gap-6 z-10 shrink-0 overflow-y-auto">
+            
+            <div class="flex flex-col gap-2">
+                <label class="text-xs font-bold text-slate-400 uppercase">Prompt de Video</label>
+                <textarea id="prompt-input" rows="5" class="control-input resize-none text-sm" placeholder="Describe tu video aquí... (Ej: Un robot bailando bajo la lluvia, cinemático, 4k)"></textarea>
+            </div>
+
+            <div class="flex flex-col gap-2">
+                <label class="text-xs font-bold text-slate-400 uppercase">Formato</label>
+                <div class="flex gap-2">
+                    <div class="ratio-btn" onclick="app.setRatio('square')" id="btn-square"><i class="fa-regular fa-square block mb-1"></i>1:1</div>
+                    <div class="ratio-btn active" onclick="app.setRatio('landscape')" id="btn-landscape"><i class="fa-regular fa-image block mb-1"></i>16:9</div>
+                    <div class="ratio-btn" onclick="app.setRatio('portrait')" id="btn-portrait"><i class="fa-solid fa-mobile-screen block mb-1"></i>9:16</div>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+                <label class="text-xs font-bold text-slate-400 uppercase">Modelo de Video</label>
+                <select id="model-select" class="control-input text-sm cursor-pointer">
+                    <option value="seedance-pro">🎥 Seedance Pro Fast(Recomendado)</option>
+                    <option value="seedance">💃 Seedance (Estándar)</option>
+                    <option value="veo">📹 Google Veo</option>
+                </select>
+                <p class="text-[10px] text-slate-500 mt-1">* Los videos pueden tardar 10-20 segundos en generarse.</p>
+            </div>
+
+            <div class="flex flex-col gap-2">
+                <label class="text-xs font-bold text-slate-400 uppercase">Opciones</label>
+                <div class="flex items-center justify-between text-sm text-slate-300 bg-[#0f172a] p-3 rounded-lg border border-slate-700">
+                    <span>Semilla Aleatoria</span>
+                    <i class="fa-solid fa-shuffle text-rose-400"></i>
+                </div>
+            </div>
+
+            <div class="mt-auto pt-4">
+                <button onclick="app.generate()" id="btn-gen" class="w-full py-3 bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white rounded-lg font-bold shadow-lg shadow-rose-500/20 active:scale-95 transition-all">
+                    <i class="fa-solid fa-clapperboard mr-2"></i> GENERAR VIDEO
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 relative bg-[#020617]">
+            <div class="canvas-container" id="canvas-area">
+                <div id="placeholder-msg" class="text-center opacity-30">
+                    <i class="fa-solid fa-film text-6xl mb-4 text-slate-500"></i>
+                    <p class="text-slate-400 text-sm">Listo para renderizar</p>
+                </div>
+
+                <div id="loader" class="hidden absolute flex flex-col items-center gap-3">
+                    <span class="loader"></span>
+                    <span id="loader-text" class="text-rose-300 text-xs font-mono animate-pulse">CREANDO VIDEO...</span>
+                </div>
+                
+                <video id="result-video" class="hidden generated-media" controls autoplay loop muted playsinline></video>
+            </div>
+
+            <div id="toolbar" class="absolute bottom-8 left-1/2 -translate-x-1/2 glass-panel px-4 py-2 rounded-full flex gap-4 opacity-0 pointer-events-none transition-opacity">
+                <button onclick="app.download()" class="text-slate-300 hover:text-white transition-colors" title="Descargar MP4">
+                    <i class="fa-solid fa-download"></i>
+                </button>
+                <div class="w-px bg-slate-600"></div>
+                <button onclick="app.openFull()" class="text-slate-300 hover:text-white transition-colors" title="Ver Pantalla Completa">
+                    <i class="fa-solid fa-expand"></i>
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        /* --- 1. AUTH SYSTEM (Pollinations) --- */
+        const auth = {
+            key: localStorage.getItem('pollinations_api_key'),
+            init() {
+                this.updateUI();
+                window.addEventListener('message', (event) => {
+                    if (event.data && event.data.type === 'POLLI_AUTH_SUCCESS' && event.data.key) {
+                        this.key = event.data.key;
+                        localStorage.setItem('pollinations_api_key', this.key);
+                        this.updateUI();
+                    }
+                });
+            },
+            login() {
+                if (this.key) {
+                    if(confirm("¿Desconectar IA?")) {
+                        localStorage.removeItem('pollinations_api_key');
+                        this.key = null;
+                        this.updateUI();
+                    }
+                } else {
+                    const redirectUrl = encodeURIComponent(window.location.href); 
+                    window.open(`https://enter.pollinations.ai/authorize?redirect_url=${redirectUrl}`, 'PollinationsAuth', `width=500,height=700`);
+                }
+            },
+            updateUI() {
+                const btn = document.getElementById('auth-btn');
+                if (this.key) {
+                    btn.innerHTML = '<i class="fa-solid fa-link mr-1"></i> CONECTADO';
+                    btn.className = "auth-btn auth-on";
+                } else {
+                    btn.innerHTML = '<i class="fa-solid fa-plug mr-1"></i> CONECTAR POLLEN';
+                    btn.className = "auth-btn auth-off";
+                }
+            }
+        };
+
+        /* --- 2. APP LOGIC (VIDEO ONLY) --- */
+        const app = {
+            currentRatio: 'landscape', // landscape, portrait, square
+            currentBlobUrl: null,
+
+            init() {
+                auth.init();
+            },
+
+            setRatio(ratio) {
+                this.currentRatio = ratio;
+                document.querySelectorAll('.ratio-btn').forEach(b => b.classList.remove('active'));
+                document.getElementById(`btn-${ratio}`).classList.add('active');
+            },
+
+            getDimensions() {
+                switch(this.currentRatio) {
+                    case 'portrait': return { w: 768, h: 1344 };
+                    case 'square': return { w: 1024, h: 1024 };
+                    case 'landscape': default: return { w: 1344, h: 768 };
+                }
+            },
+
+            async generate() {
+                const prompt = document.getElementById('prompt-input').value.trim();
+                if (!prompt) return alert("Escribe una descripción para el video.");
+
+                // UI Loading
+                const btn = document.getElementById('btn-gen');
+                const loader = document.getElementById('loader');
+                const vid = document.getElementById('result-video');
+                const placeholder = document.getElementById('placeholder-msg');
+                const toolbar = document.getElementById('toolbar');
+                
+                const selectedModel = document.getElementById('model-select').value;
+
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> PROCESANDO';
+                loader.classList.remove('hidden');
+                
+                // Ocultar resultados previos
+                vid.classList.add('hidden');
+                placeholder.classList.add('hidden');
+                toolbar.classList.remove('opacity-100');
+                toolbar.classList.add('opacity-0', 'pointer-events-none');
+                
+                // Pausar video anterior
+                vid.pause();
+                vid.src = "";
+
+                try {
+                    const dim = this.getDimensions();
+                    const seed = Math.floor(Math.random() * 1000000); 
+                    const safePrompt = encodeURIComponent(prompt);
+                    
+                    // Endpoint de Pollinations (mismo endpoint para video, el modelo define el output)
+                    let url = `https://gen.pollinations.ai/image/${safePrompt}?model=${selectedModel}&width=${dim.w}&height=${dim.h}&seed=${seed}&nologo=true`;
+
+                    if (auth.key) {
+                        url += `&key=${auth.key}`;
+                    }
+
+                    const response = await fetch(url);
+                    
+                    if (!response.ok) throw new Error("Error en la API (Verifica créditos o modelo)");
+
+                    const blob = await response.blob();
+                    const type = blob.type;
+
+                    if (!type.includes('video')) {
+                        throw new Error("El modelo devolvió una imagen en lugar de video. Intenta con otro prompt.");
+                    }
+                    
+                    if (this.currentBlobUrl) URL.revokeObjectURL(this.currentBlobUrl);
+                    this.currentBlobUrl = URL.createObjectURL(blob);
+                    
+                    // Configurar video
+                    vid.src = this.currentBlobUrl;
+                    vid.onloadeddata = () => {
+                        loader.classList.add('hidden');
+                        vid.classList.remove('hidden');
+                        vid.play().catch(e => console.log("Autoplay bloqueado por navegador"));
+                        this.showToolbar();
+                        this.resetBtn(btn);
+                    };
+                    
+                    vid.onerror = () => { 
+                        throw new Error("Error cargando el stream de video."); 
+                    };
+
+                } catch (e) {
+                    console.error(e);
+                    alert("Error: " + e.message);
+                    loader.classList.add('hidden');
+                    this.resetBtn(btn);
+                    placeholder.classList.remove('hidden');
+                }
+            },
+
+            resetBtn(btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-clapperboard mr-2"></i> GENERAR VIDEO';
+            },
+
+            showToolbar() {
+                const toolbar = document.getElementById('toolbar');
+                toolbar.classList.remove('opacity-0', 'pointer-events-none');
+                toolbar.classList.add('opacity-100', 'pointer-events-auto');
+            },
+
+            download() {
+                if (!this.currentBlobUrl) return;
+                const a = document.createElement('a');
+                a.href = this.currentBlobUrl;
+                a.download = `video-gen-${Date.now()}.mp4`; // Siempre mp4
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            },
+
+            openFull() {
+                 if (!this.currentBlobUrl) return;
+                 window.open(this.currentBlobUrl, '_blank');
+            }
+        };
+
+        window.onload = () => app.init();
+    </script>
+</body>
+</html>
